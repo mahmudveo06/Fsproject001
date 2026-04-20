@@ -118,12 +118,7 @@ const TopicDetailPage: React.FC = () => {
       }
   };
 
-  const handleDeleteTopic = () => {
-      if (topic) setDeleteTarget({ type: 'topic', id: topic.id, name: topic.name });
-  };
-
-  const handleDeleteSubtopic = (sub: Subtopic, e: React.MouseEvent) => {
-      e.stopPropagation();
+  const handleDeleteSubtopic = (sub: Subtopic) => {
       setDeleteTarget({ type: 'subtopic', id: sub.id, name: sub.name });
   };
 
@@ -153,8 +148,7 @@ const TopicDetailPage: React.FC = () => {
       }
   };
 
-  const initiateRename = (type: 'topic' | 'subtopic', item: {id: string, name: string}, e?: React.MouseEvent) => {
-      if (e) e.stopPropagation();
+  const initiateRename = (type: 'topic' | 'subtopic', item: {id: string, name: string}) => {
       setRenameTarget(type);
       setRenameItem(item);
       setRenameValue(item.name);
@@ -199,7 +193,7 @@ const TopicDetailPage: React.FC = () => {
 
   // Handlers for SubtopicItem
   const handleNavigateSubtopic = (id: string) => navigate(`/live-mcq/topic/${topicId}/subtopic/${id}`);
-  const handleRenameSubtopic = (sub: Subtopic, e: React.MouseEvent) => initiateRename('subtopic', sub, e);
+  const handleRenameSubtopic = (sub: Subtopic) => initiateRename('subtopic', sub);
 
   if (initialLoading && !topic) return <div className="p-10 text-center text-gray-500">Loading Topic...</div>;
   if (!topic) return null;
@@ -216,23 +210,11 @@ const TopicDetailPage: React.FC = () => {
                     <Icon name="arrow-left" size="md" />
                 </button>
             </div>
-            <h1 className="text-[18px] font-serif font-medium text-text-primary absolute left-1/2 -translate-x-1/2 tracking-tight">
+            <h1 className="text-[18px] font-serif font-medium text-text-primary absolute left-1/2 -translate-x-1/2 tracking-tight truncate max-w-[60%] text-center">
                 {topic.name}
             </h1>
-            <div className="flex items-center gap-1">
-                 <button 
-                    onClick={(e) => initiateRename('topic', topic, e)}
-                    className="p-2 text-text-secondary hover:text-text-primary transition-colors rounded-none"
-                >
-                    <Icon name="edit-3" size="sm" />
-                </button>
-                <button 
-                    onClick={handleDeleteTopic}
-                    className="p-2 text-text-secondary hover:text-text-primary transition-colors rounded-none"
-                >
-                    <Icon name="trash-2" size="sm" />
-                </button>
-            </div>
+            {/* Spacer to keep title perfectly centered; topic-level rename/delete lives in the Topics list action menu. */}
+            <div className="w-8" aria-hidden="true" />
         </header>
 
         <div className="max-w-md mx-auto px-6 mt-6 space-y-8">

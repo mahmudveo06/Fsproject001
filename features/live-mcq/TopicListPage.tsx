@@ -38,20 +38,8 @@ const TopicListPage: React.FC = () => {
 
   const [activePracticeTopicId, setActivePracticeTopicId] = useState<string | null>(null);
 
-  // Menu State
-  const [activeMenuId, setActiveMenuId] = useState<string | null>(null);
-  
   // FAB State
   const [isFabOpen, setIsFabOpen] = useState(false);
-
-  useEffect(() => {
-    // Click outside to close menu and FAB
-    const handleClickOutside = () => {
-        setActiveMenuId(null);
-    };
-    document.addEventListener('click', handleClickOutside);
-    return () => document.removeEventListener('click', handleClickOutside);
-  }, []);
 
   useEffect(() => {
     // Subscriptions with sync awareness
@@ -136,8 +124,7 @@ const TopicListPage: React.FC = () => {
       setActivePracticeTopicId(topicId);
   };
 
-  const handleExport = (topicId: string, e: React.MouseEvent) => {
-      e.stopPropagation();
+  const handleExport = (topicId: string) => {
       const tSubtopics = subtopics.filter(st => st.topicId === topicId).map(st => st.id);
       const tSets = sets.filter(s => tSubtopics.includes(s.subtopicId));
       const allMcqsCount = tSets.reduce((acc, s) => acc + s.mcqs.length, 0);
@@ -150,8 +137,7 @@ const TopicListPage: React.FC = () => {
       navigate(`/create?mode=export&source=topic&sourceId=${topicId}`);
   };
 
-  const initiateRename = (topic: Topic, e: React.MouseEvent) => {
-      e.stopPropagation();
+  const initiateRename = (topic: Topic) => {
       setTopicToRename(topic);
       setRenameValue(topic.name);
       setShowRenameModal(true);
@@ -168,8 +154,7 @@ const TopicListPage: React.FC = () => {
       }
   };
 
-  const confirmDelete = (topic: Topic, e: React.MouseEvent) => {
-      e.stopPropagation();
+  const confirmDelete = (topic: Topic) => {
       setTopicToDelete(topic);
   };
 
@@ -199,24 +184,8 @@ const TopicListPage: React.FC = () => {
       setIsFabOpen(false);
   };
 
-  // Handlers for TopicItem
+  // Handlers for TopicItem — ActionMenu itself closes on select, no extra bookkeeping needed.
   const handleNavigate = (id: string) => navigate(`/live-mcq/topic/${id}`);
-  const handleMenuToggle = (id: string, e: React.MouseEvent) => {
-      e.stopPropagation();
-      setActiveMenuId(activeMenuId === id ? null : id);
-  };
-  const handlePractice = (id: string) => {
-      handlePracticeAll(id);
-      setActiveMenuId(null);
-  };
-  const handleExportClick = (id: string, e: React.MouseEvent) => {
-      handleExport(id, e);
-      setActiveMenuId(null);
-  };
-  const handleDeleteClick = (topic: Topic, e: React.MouseEvent) => {
-      confirmDelete(topic, e);
-      setActiveMenuId(null);
-  };
 
   if (initialLoading && topics.length === 0) return <div className="p-10 text-center text-text-secondary font-serif">Loading Topics...</div>;
 
@@ -265,16 +234,14 @@ const TopicListPage: React.FC = () => {
                     {/* Grid List */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pb-20">
                         {visibleTopics.map(topic => (
-                            <TopicItem 
+                            <TopicItem
                                 key={topic.id}
                                 topic={topic}
-                                activeMenuId={activeMenuId}
                                 onNavigate={handleNavigate}
                                 onRename={initiateRename}
-                                onMenuToggle={handleMenuToggle}
-                                onPractice={handlePractice}
-                                onExport={handleExportClick}
-                                onDelete={handleDeleteClick}
+                                onPractice={handlePracticeAll}
+                                onExport={handleExport}
+                                onDelete={confirmDelete}
                             />
                         ))}
                     </div>

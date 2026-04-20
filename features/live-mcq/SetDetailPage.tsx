@@ -249,23 +249,11 @@ const SetDetailPage: React.FC = () => {
                     <Icon name="arrow-left" size="md" />
                 </button>
             </div>
-            <h1 className="font-sans text-[11px] font-semibold uppercase tracking-[0.1em] text-text-primary absolute left-1/2 -translate-x-1/2">
+            <h1 className="font-sans text-[11px] font-semibold uppercase tracking-[0.1em] text-text-primary absolute left-1/2 -translate-x-1/2 truncate max-w-[60%] text-center">
                 {set.name}
             </h1>
-            <div className="flex items-center gap-1">
-                 <button 
-                    onClick={initiateRename}
-                    className="p-2 text-text-secondary hover:text-text-primary transition-colors rounded-none"
-                >
-                    <Icon name="edit-3" size="sm" />
-                </button>
-                <button 
-                    onClick={handleDeleteSetTrigger}
-                    className="p-2 text-text-secondary hover:text-text-primary transition-colors rounded-none"
-                >
-                    <Icon name="trash-2" size="sm" />
-                </button>
-            </div>
+            {/* Set-level rename/delete/archive lives in the MCQ Sets list action menu on the Subtopic page. */}
+            <div className="w-8" aria-hidden="true" />
         </header>
 
         <div className="max-w-3xl mx-auto px-6 mt-6 space-y-8">

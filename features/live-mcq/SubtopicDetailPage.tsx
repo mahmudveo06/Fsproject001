@@ -38,16 +38,6 @@ const SubtopicDetailPage: React.FC = () => {
 
   const [showPracticeSheet, setShowPracticeSheet] = useState(false);
 
-  // New Menu State
-  const [activeMenuId, setActiveMenuId] = useState<string | null>(null);
-
-  // Click outside to close menu
-  useEffect(() => {
-    const handleClickOutside = () => setActiveMenuId(null);
-    document.addEventListener('click', handleClickOutside);
-    return () => document.removeEventListener('click', handleClickOutside);
-  }, []);
-
   useEffect(() => {
       if (!topicId || !subtopicId) return;
 
@@ -118,11 +108,8 @@ const SubtopicDetailPage: React.FC = () => {
       setShowBulkImport(true);
   };
 
-  const handleDeleteSubtopic = () => { if (subtopic) setDeleteTarget({ type: 'subtopic', id: subtopic.id, name: subtopic.name }); };
-  const handleDeleteSet = (set: MCQSet, e: React.MouseEvent) => { 
-      e.stopPropagation(); 
-      setDeleteTarget({ type: 'set', id: set.id, name: set.name }); 
-      setActiveMenuId(null);
+  const handleDeleteSet = (set: MCQSet) => {
+      setDeleteTarget({ type: 'set', id: set.id, name: set.name });
   };
 
   const performDelete = async () => {
@@ -144,13 +131,11 @@ const SubtopicDetailPage: React.FC = () => {
       finally { setDeleteTarget(null); }
   };
 
-  const initiateRename = (type: 'subtopic' | 'set', item: {id: string, name: string}, e?: React.MouseEvent) => {
-      if(e) e.stopPropagation();
+  const initiateRename = (type: 'subtopic' | 'set', item: {id: string, name: string}) => {
       setRenameTarget(type);
       setRenameItem(item);
       setRenameValue(item.name);
       setShowRenameModal(true);
-      setActiveMenuId(null);
   };
 
   const performRename = async () => {
@@ -167,15 +152,13 @@ const SubtopicDetailPage: React.FC = () => {
       } catch (e: any) { toast.error(e.message || "Rename failed"); }
   };
 
-  const toggleArchiveSet = async (set: MCQSet, e: React.MouseEvent) => {
-      e.stopPropagation();
+  const toggleArchiveSet = async (set: MCQSet) => {
       const newValue = !set.isArchived;
       try {
           await mcqSetService.update(set.id, { isArchived: newValue });
           logAction(newValue ? 'archive' : 'unarchive', 'set', set.id);
           toast.success(newValue ? "Set archived" : "Set unarchived");
-          setActiveMenuId(null);
-      } catch(e: any) { toast.error(e.message || "Archive failed"); }
+      } catch(err: any) { toast.error(err.message || "Archive failed"); }
   };
 
   const handlePracticeAll = () => {
@@ -196,28 +179,12 @@ const SubtopicDetailPage: React.FC = () => {
       navigate(`/create?mode=export&source=subtopic&sourceId=${subtopicId}`);
   };
 
-  // Handlers for SetItem
+  // Handlers for SetItem — ActionMenu auto-closes on select, so no manual bookkeeping.
   const handleNavigateSet = (id: string) => navigate(`/live-mcq/set/${id}`);
-  const handleMenuToggleSet = (id: string, e: React.MouseEvent) => {
-      e.stopPropagation();
-      setActiveMenuId(activeMenuId === id ? null : id);
-  };
-  const handlePracticeSet = (id: string) => {
-      navigate(`/live-mcq/practice/${id}`);
-      setActiveMenuId(null);
-  };
-  const handleExamSet = (id: string) => {
-      navigate(`/live-mcq/exam/${id}`);
-      setActiveMenuId(null);
-  };
-  const handleExportSet = (id: string, e: React.MouseEvent) => {
-      e.stopPropagation();
-      navigate(`/create?mode=export&source=set&sourceId=${id}`);
-      setActiveMenuId(null);
-  };
-  const handleRenameSet = (set: MCQSet, e: React.MouseEvent) => {
-      initiateRename('set', set, e);
-  };
+  const handlePracticeSet = (id: string) => navigate(`/live-mcq/practice/${id}`);
+  const handleExamSet = (id: string) => navigate(`/live-mcq/exam/${id}`);
+  const handleExportSet = (id: string) => navigate(`/create?mode=export&source=set&sourceId=${id}`);
+  const handleRenameSet = (set: MCQSet) => initiateRename('set', set);
 
   if (initialLoading && !subtopic) return <div className="p-10 text-center font-sans tracking-widest uppercase text-xs text-secondary mt-10">Loading...</div>;
   if (!subtopic || !topic) return null;
@@ -234,23 +201,11 @@ const SubtopicDetailPage: React.FC = () => {
                     <Icon name="arrow-left" size="md" />
                 </button>
             </div>
-            <h1 className="font-sans text-xs font-semibold uppercase tracking-widest text-text-primary absolute left-1/2 -translate-x-1/2">
+            <h1 className="font-sans text-xs font-semibold uppercase tracking-widest text-text-primary absolute left-1/2 -translate-x-1/2 truncate max-w-[60%] text-center">
                 {subtopic.name}
             </h1>
-            <div className="flex items-center gap-1">
-                 <button 
-                    onClick={(e) => initiateRename('subtopic', subtopic, e)}
-                    className="p-2 text-text-secondary hover:text-text-primary transition-colors rounded-none"
-                >
-                    <Icon name="edit-3" size="sm" />
-                </button>
-                <button 
-                    onClick={handleDeleteSubtopic}
-                    className="p-2 text-text-secondary hover:text-text-primary transition-colors rounded-none"
-                >
-                    <Icon name="trash-2" size="sm" />
-                </button>
-            </div>
+            {/* Subtopic-level rename/delete lives in the Subtopics list action menu on the Topic page. */}
+            <div className="w-8" aria-hidden="true" />
         </header>
         
         <div className="max-w-3xl mx-auto px-5 mt-4">
@@ -331,12 +286,10 @@ const SubtopicDetailPage: React.FC = () => {
             ) : (
                 <div className="flex flex-col gap-[8px]">
                     {filteredSets.map(set => (
-                        <SetItem 
+                        <SetItem
                             key={set.id}
                             set={set}
-                            activeMenuId={activeMenuId}
                             onNavigate={handleNavigateSet}
-                            onMenuToggle={handleMenuToggleSet}
                             onPractice={handlePracticeSet}
                             onExam={handleExamSet}
                             onExport={handleExportSet}

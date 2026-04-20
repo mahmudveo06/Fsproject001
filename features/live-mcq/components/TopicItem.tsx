@@ -1,32 +1,36 @@
-import React, { memo } from 'react';
+import React, { memo, useMemo } from 'react';
 import { Topic } from '../../../types';
 import Icon from '../../../shared/components/Icon';
+import ActionMenu, { ActionMenuItem } from './ActionMenu';
 
 interface TopicItemProps {
     topic: Topic & { subtopicCount: number; mcqCount: number };
-    activeMenuId: string | null;
     onNavigate: (id: string) => void;
-    onRename: (topic: Topic, e: React.MouseEvent) => void;
-    onMenuToggle: (id: string, e: React.MouseEvent) => void;
+    onRename: (topic: Topic) => void;
     onPractice: (id: string) => void;
-    onExport: (id: string, e: React.MouseEvent) => void;
-    onDelete: (topic: Topic, e: React.MouseEvent) => void;
+    onExport: (id: string) => void;
+    onDelete: (topic: Topic) => void;
 }
 
-const TopicItem: React.FC<TopicItemProps> = memo(({ 
-    topic, 
-    activeMenuId, 
-    onNavigate, 
-    onRename, 
-    onMenuToggle, 
-    onPractice, 
-    onExport, 
-    onDelete 
+const TopicItem: React.FC<TopicItemProps> = memo(({
+    topic,
+    onNavigate,
+    onRename,
+    onPractice,
+    onExport,
+    onDelete,
 }) => {
+    const menuItems: ActionMenuItem[] = useMemo(() => [
+        { label: 'Practice', icon: 'play', onClick: () => onPractice(topic.id) },
+        { label: 'Rename', icon: 'edit-3', onClick: () => onRename(topic) },
+        { label: 'Export PDF', icon: 'share', onClick: () => onExport(topic.id) },
+        { label: 'Delete', icon: 'trash-2', onClick: () => onDelete(topic), variant: 'danger', divider: true },
+    ], [topic, onPractice, onRename, onExport, onDelete]);
+
     return (
-        <div 
+        <div
             onClick={() => onNavigate(topic.id)}
-            className="relative group bg-surface border border-border p-5 transition-colors duration-300 cursor-pointer hover:bg-[#EBE7DF] flex flex-col h-full overflow-hidden rounded-none shadow-none"
+            className="relative group bg-surface border border-border p-5 transition-colors duration-300 cursor-pointer hover:bg-[#EBE7DF] flex flex-col h-full rounded-none shadow-none"
         >
             <div className="flex items-start justify-between mb-4 relative z-10">
                 {/* Avatar */}
@@ -34,14 +38,9 @@ const TopicItem: React.FC<TopicItemProps> = memo(({
                     {topic.name.charAt(0).toUpperCase()}
                 </div>
 
-                {/* Actions */}
-                <div className="flex items-center">
-                    <button 
-                        onClick={(e) => onMenuToggle(topic.id, e)}
-                        className="w-8 h-8 flex items-center justify-center text-text-secondary hover:text-text-primary hover:bg-[#EBE7DF] transition-colors rounded-none border border-transparent hover:border-border"
-                    >
-                        <Icon name="more-vertical" size="sm" />
-                    </button>
+                {/* Action menu — portal-based so it escapes any overflow clipping */}
+                <div onClick={(e) => e.stopPropagation()}>
+                    <ActionMenu items={menuItems} ariaLabel={`Actions for ${topic.name}`} />
                 </div>
             </div>
 
@@ -66,41 +65,11 @@ const TopicItem: React.FC<TopicItemProps> = memo(({
                         <span className="font-sans uppercase tracking-[0.1em] text-[8px] text-text-secondary font-semibold">MCQs</span>
                     </div>
                 </div>
-                
+
                 <div className="w-8 h-8 border border-border bg-background flex items-center justify-center text-text-secondary group-hover:bg-[#EBE7DF] hover:text-text-primary transition-colors duration-300 rounded-none">
                     <Icon name="chevron-right" size="sm" />
                 </div>
             </div>
-
-            {/* Menu Dropdown */}
-            {activeMenuId === topic.id && (
-                <div className="absolute right-3 top-10 z-20 bg-surface border border-border overflow-hidden min-w-[140px] animate-in fade-in zoom-in-95 duration-100 origin-top-right rounded-none shadow-md">
-                    <button 
-                        onClick={(e) => { e.stopPropagation(); onPractice(topic.id); }}
-                        className="w-full text-left px-4 py-3 font-sans uppercase tracking-[0.1em] text-[10px] font-semibold text-text-primary hover:bg-[#EBE7DF] flex items-center gap-2 border-b border-border/50 transition-colors"
-                    >
-                        <Icon name="play" size="xs" className="text-secondary" /> Practice
-                    </button>
-                    <button 
-                        onClick={(e) => { e.stopPropagation(); onRename(topic, e); }}
-                        className="w-full text-left px-4 py-3 font-sans uppercase tracking-[0.1em] text-[10px] font-semibold text-text-primary hover:bg-[#EBE7DF] flex items-center gap-2 border-b border-border/50 transition-colors"
-                    >
-                        <Icon name="edit-3" size="xs" className="text-secondary" /> Rename
-                    </button>
-                    <button 
-                        onClick={(e) => { e.stopPropagation(); onExport(topic.id, e); }}
-                        className="w-full text-left px-4 py-3 font-sans uppercase tracking-[0.1em] text-[10px] font-semibold text-text-primary hover:bg-[#EBE7DF] flex items-center gap-2 border-b border-border/50 transition-colors"
-                    >
-                        <Icon name="share" size="xs" className="text-secondary" /> Export
-                    </button>
-                    <button 
-                        onClick={(e) => { e.stopPropagation(); onDelete(topic, e); }}
-                        className="w-full text-left px-4 py-3 font-sans uppercase tracking-[0.1em] text-[10px] font-semibold text-primary hover:bg-primary hover:text-surface flex items-center gap-2 transition-colors"
-                    >
-                        <Icon name="trash-2" size="xs" /> Delete
-                    </button>
-                </div>
-            )}
         </div>
     );
 });
