@@ -1,5 +1,5 @@
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Icon from '../../shared/components/Icon';
 import GlobalSearchModal from '../../shared/components/GlobalSearchModal';
@@ -15,10 +15,7 @@ const HomePage: React.FC = () => {
   // UI State
   const [showSearch, setShowSearch] = useState(false);
   const [greeting, setGreeting] = useState('');
-
-  // Masthead sticky-shrink state — driven by window scrollY, rAF-throttled for phone smoothness.
-  const [isShrunken, setIsShrunken] = useState(false);
-
+  
   // Data State
   const [allLessons, setAllLessons] = useState<Lesson[]>([]);
 
@@ -30,37 +27,6 @@ const HomePage: React.FC = () => {
     else setGreeting("Good Night");
 
     fetchData();
-  }, []);
-
-  // Track scroll with requestAnimationFrame to avoid jank on low-end devices.
-  useEffect(() => {
-    let raf = 0;
-    const onScroll = () => {
-      if (raf) return;
-      raf = requestAnimationFrame(() => {
-        const shouldShrink = window.scrollY > 24;
-        setIsShrunken(prev => (prev === shouldShrink ? prev : shouldShrink));
-        raf = 0;
-      });
-    };
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => {
-      if (raf) cancelAnimationFrame(raf);
-      window.removeEventListener('scroll', onScroll);
-    };
-  }, []);
-
-  // Newspaper-masthead metadata (Vol/Issue/Day + formatted date). Stable per session.
-  const masthead = useMemo(() => {
-    const now = new Date();
-    const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
-    const issueRoman = ROMAN[now.getMonth()];
-    const startOfYear = new Date(now.getFullYear(), 0, 0);
-    const dayOfYear = Math.ceil((now.getTime() - startOfYear.getTime()) / 86400000);
-    const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-    const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-    const formattedDate = `${days[now.getDay()]} \u00B7 ${now.getDate()} ${months[now.getMonth()]} ${now.getFullYear()}`;
-    return { issueRoman, dayOfYear, formattedDate };
   }, []);
 
   const fetchData = async () => {
@@ -83,66 +49,12 @@ const HomePage: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-background font-serif text-text-primary pb-20 flex flex-col">
-      {/* 1. Newspaper Masthead — sticky, shrinks on scroll. Double-hairline rules frame the
-             title block like a broadsheet. Expanded state shows volume / issue / day kicker,
-             italic serif date, and uppercase greeting; on scroll, all ornaments collapse and
-             only the title + greeting remain in a compact bar. */}
-      <header className="sticky top-0 z-30 bg-background/95 backdrop-blur-[6px]">
-        {/* Top editorial rule — CSS double-border gives two parallel hairlines in one element. */}
-        <div className="border-t-[3px] border-double border-border/60" aria-hidden="true" />
-
-        <div
-            className={`px-6 flex flex-col items-center transition-[padding] duration-300 ease-out ${
-                isShrunken ? 'py-2' : 'py-5'
-            }`}
-        >
-            {/* Volume / Issue / Day kicker — expanded only */}
-            <div
-                aria-hidden={isShrunken}
-                className={`overflow-hidden transition-all duration-300 ease-out ${
-                    isShrunken ? 'max-h-0 opacity-0 mb-0' : 'max-h-5 opacity-100 mb-2'
-                }`}
-            >
-                <span className="font-mono text-[9.5px] uppercase tracking-[0.3em] text-text-secondary/70 whitespace-nowrap">
-                    Vol. I &nbsp;&middot;&nbsp; Issue No. {masthead.issueRoman} &nbsp;&middot;&nbsp; Day {masthead.dayOfYear}
-                </span>
-            </div>
-
-            {/* Masthead title — smoothly scales between sizes */}
-            <h1
-                className={`font-serif leading-none text-text-primary transition-[font-size,letter-spacing] duration-300 ease-out ${
-                    isShrunken ? 'text-[22px] tracking-tight' : 'text-[44px] tracking-[-0.01em]'
-                }`}
-            >
-                Edunex
-            </h1>
-
-            {/* Italic serif date — expanded only */}
-            <div
-                aria-hidden={isShrunken}
-                className={`overflow-hidden transition-all duration-300 ease-out ${
-                    isShrunken ? 'max-h-0 opacity-0 mt-0' : 'max-h-6 opacity-100 mt-2'
-                }`}
-            >
-                <span className="font-serif italic text-[13px] text-text-secondary tracking-wide whitespace-nowrap">
-                    {masthead.formattedDate}
-                </span>
-            </div>
-
-            {/* Greeting — always visible, tightens when shrunken */}
-            <div
-                className={`font-sans font-medium uppercase text-text-secondary transition-all duration-300 ease-out ${
-                    isShrunken
-                        ? 'text-[9px] tracking-[0.24em] mt-0.5'
-                        : 'text-[10.5px] tracking-[0.32em] mt-2'
-                }`}
-            >
-                {greeting}
-            </div>
+      {/* 1. Scholarly Header */}
+      <header className="px-6 py-4 flex items-center justify-between border-b border-border/50">
+        <h1 className="text-2xl font-serif tracking-tight text-text-primary">Edunex</h1>
+        <div className="text-xs font-sans font-medium uppercase tracking-widest text-text-secondary">
+            {greeting}
         </div>
-
-        {/* Bottom editorial rule */}
-        <div className="border-b-[3px] border-double border-border/60" aria-hidden="true" />
       </header>
 
       <main className="max-w-[640px] mx-auto px-6 py-6 flex flex-col gap-6 flex-1 w-full justify-center">
