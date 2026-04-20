@@ -196,15 +196,22 @@ const CreateExamPage: React.FC = () => {
                                                   {relevantSets.map(set => {
                                                       const isSelected = selectedSetIds.has(set.id);
                                                       return (
-                                                          <label key={set.id} className={`flex items-center justify-between cursor-pointer group p-3 bg-surface border transition-colors ${isSelected ? 'border-text-primary bg-text-primary/5' : 'border-border hover:border-text-primary'}`}>
+                                                          <button
+                                                              key={set.id}
+                                                              type="button"
+                                                              role="checkbox"
+                                                              aria-checked={isSelected}
+                                                              onClick={() => toggleSetSelection(set.id)}
+                                                              className={`w-full text-left flex items-center justify-between cursor-pointer group p-3 bg-surface border transition-colors active:scale-[0.995] ${isSelected ? 'border-text-primary bg-text-primary/5' : 'border-border hover:border-text-primary'}`}
+                                                          >
                                                               <div className="flex items-center gap-3">
-                                                                  <div className={`w-5 h-5 border flex items-center justify-center transition-colors ${isSelected ? 'bg-text-primary border-text-primary' : 'border-border bg-background group-hover:border-text-primary'}`}>
-                                                                      {isSelected && <Icon name="check" size="xs" className="text-surface" />}
+                                                                  <div className={`w-5 h-5 border flex items-center justify-center transition-colors shrink-0 ${isSelected ? 'bg-text-primary border-text-primary' : 'border-border bg-background group-hover:border-text-primary'}`}>
+                                                                      {isSelected && <Icon name="check" size="sm" className="text-surface" />}
                                                                   </div>
                                                                   <div className="font-serif text-[16px] text-text-primary">{set.name}</div>
                                                               </div>
-                                                              <div className="font-sans text-[10px] uppercase tracking-widest text-text-secondary font-semibold">{set.mcqs.length} MCQs</div>
-                                                          </label>
+                                                              <div className="font-sans text-[10px] uppercase tracking-widest text-text-secondary font-semibold shrink-0 ml-2">{set.mcqs.length} MCQs</div>
+                                                          </button>
                                                       );
                                                   })}
                                               </div>
