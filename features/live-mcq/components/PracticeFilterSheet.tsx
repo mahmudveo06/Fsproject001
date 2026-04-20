@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { MCQ } from '../../../types';
 import Icon from '../../../shared/components/Icon';
@@ -30,7 +30,6 @@ const PracticeFilterSheet: React.FC<PracticeFilterSheetProps> = ({
 }) => {
   const [selectedPreset, setSelectedPreset] = useState<'new' | 'review' | 'mix'>('mix');
   const [shuffle, setShuffle] = useState(false);
-  const [filteredCount, setFilteredCount] = useState(0);
   const [attempts, setAttempts] = useState<Record<string, any>>({});
   const [loading, setLoading] = useState(true);
   const toast = useToast();
@@ -60,17 +59,6 @@ const PracticeFilterSheet: React.FC<PracticeFilterSheetProps> = ({
     }
   }, [isOpen]);
 
-  useEffect(() => {
-    if (!loading) {
-      calculateCount();
-    }
-  }, [selectedPreset, attempts, loading]);
-
-  const calculateCount = () => {
-    const filtered = filterQuestions(mcqs, attempts, selectedPreset);
-    setFilteredCount(filtered.length);
-  };
-
   const filterQuestions = (allMcqs: MCQ[], history: Record<string, any>, mode: string) => {
     let filtered = [...allMcqs];
 
@@ -92,19 +80,25 @@ const PracticeFilterSheet: React.FC<PracticeFilterSheetProps> = ({
     return filtered;
   };
 
+  // Compute once per change; reused for both the count label and the start action.
+  const filteredMcqs = useMemo(
+    () => (loading ? [] : filterQuestions(mcqs, attempts, selectedPreset)),
+    [loading, mcqs, attempts, selectedPreset]
+  );
+  const filteredCount = filteredMcqs.length;
+
   const handleStart = () => {
     if (filteredCount === 0) {
         toast.error("No questions available");
         return;
     }
 
-    let filtered = filterQuestions(mcqs, attempts, selectedPreset);
-    
+    let ordered = filteredMcqs;
     if (shuffle) {
-        filtered = filtered.sort(() => Math.random() - 0.5);
+        ordered = [...ordered].sort(() => Math.random() - 0.5);
     }
 
-    onStart(filtered.map(m => m.id), { shuffle, showSolution: true }, attempts);
+    onStart(ordered.map(m => m.id), { shuffle, showSolution: true }, attempts);
   };
 
   return (

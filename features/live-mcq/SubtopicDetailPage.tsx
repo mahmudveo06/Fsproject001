@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import PremiumButton from '../../shared/components/PremiumButton';
 import PremiumModal from '../../shared/components/PremiumModal';
@@ -21,7 +21,6 @@ const SubtopicDetailPage: React.FC = () => {
   const [subtopic, setSubtopic] = useState<Subtopic | null>(null);
   const [topic, setTopic] = useState<Topic | null>(null);
   const [sets, setSets] = useState<MCQSet[]>([]);
-  const [filteredSets, setFilteredSets] = useState<MCQSet[]>([]);
   
   const [initialLoading, setInitialLoading] = useState(true);
   const [isSyncing, setIsSyncing] = useState(false);
@@ -80,13 +79,11 @@ const SubtopicDetailPage: React.FC = () => {
       };
   }, [topicId, subtopicId]);
 
-  useEffect(() => {
-      if (showArchived) {
-          setFilteredSets(sets.filter(s => s.isArchived));
-      } else {
-          setFilteredSets(sets.filter(s => !s.isArchived));
-      }
-  }, [sets, showArchived]);
+  // Derived view: avoids an extra render pass vs. useState + useEffect
+  const filteredSets = useMemo(
+      () => sets.filter(s => !!s.isArchived === showArchived),
+      [sets, showArchived]
+  );
 
   const handleCreateSet = async (mcqs: MCQ[] = []) => {
       const name = pendingSetName || newSetName;

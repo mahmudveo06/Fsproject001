@@ -30,6 +30,51 @@ body {
   font-family: "Newsreader", serif;
   -webkit-tap-highlight-color: transparent;
   overflow-x: hidden;
+  /* Smooth momentum scroll on mobile */
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+  /* Disable iOS long-press text callout on interactive elements */
+  -webkit-touch-callout: none;
+}
+
+/* Remove 300ms tap delay + prevent double-tap zoom on interactive UI */
+button,
+a,
+[role="button"],
+input[type="checkbox"],
+input[type="radio"],
+label {
+  touch-action: manipulation;
+}
+
+/* Allow user text selection only where it matters (question content, inputs) */
+input,
+textarea,
+[contenteditable],
+.selectable-text {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* GPU-hint helper for frequently-animated elements */
+.will-animate {
+  will-change: transform, opacity;
+  transform: translateZ(0);
+  backface-visibility: hidden;
+}
+
+/* Subtle slide-fade used for questions / page transitions */
+@keyframes slide-fade-in {
+  from { opacity: 0; transform: translate3d(0, 8px, 0); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+.slide-fade-in {
+  animation: slide-fade-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Safe-area helper for fixed footers on phones with a home indicator */
+.pb-safe {
+  padding-bottom: max(env(safe-area-inset-bottom), 0px);
 }
 
 .page-shell {

@@ -14,6 +14,7 @@ import { soundService } from '../services/soundService';
 import confetti from 'canvas-confetti';
 import QuestionCard from '../components/QuestionCard';
 import PracticeSettings from '../components/PracticeSettings';
+import { useSwipe } from '../../../shared/hooks/useSwipe';
 
 const PracticeSession: React.FC = () => {
   const { setId } = useParams();
@@ -323,14 +324,21 @@ const PracticeSession: React.FC = () => {
       }
   };
 
-  if (loading) return <div className="min-h-screen flex items-center justify-center bg-background"><div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin"></div></div>;
-
+  // Derive current state WITHOUT early returns so hooks below still run unconditionally.
   const currentMCQ = sessionMCQs[currentIndex];
-  if (!currentMCQ) return <div className="p-10 text-center font-serif">No questions available. <button onClick={handleExit} className="text-primary underline">Go Back</button></div>;
+  const hasAnswered = !!(currentMCQ && answers[currentMCQ.id]);
+  const selectedOption = currentMCQ ? answers[currentMCQ.id] : undefined;
+  const aiExplanation = currentMCQ ? aiExplanations[currentMCQ.id] : undefined;
 
-  const hasAnswered = !!answers[currentMCQ?.id];
-  const selectedOption = answers[currentMCQ?.id];
-  const aiExplanation = aiExplanations[currentMCQ?.id];
+  // Mobile: swipe-left advances to next question once answered. Disabled until answered
+  // so users don't accidentally skip an unanswered question.
+  const swipeHandlers = useSwipe({
+      onSwipeLeft: () => { if (hasAnswered && !isFinished) nextQuestion(); },
+      disabled: !hasAnswered || isFinished,
+  });
+
+  if (loading) return <div className="min-h-screen flex items-center justify-center bg-background"><div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin"></div></div>;
+  if (!currentMCQ) return <div className="p-10 text-center font-serif">No questions available. <button onClick={handleExit} className="text-primary underline">Go Back</button></div>;
 
   return (
     <div className="min-h-screen bg-background flex flex-col font-serif">
@@ -358,7 +366,7 @@ const PracticeSession: React.FC = () => {
         </div>
 
         {/* Question Area */}
-        <div className="flex-1 p-6 pb-40 overflow-y-auto">
+        <div className="flex-1 p-6 pb-40 overflow-y-auto" {...swipeHandlers}>
             {currentMCQ && (
                 <QuestionCard
                     key={currentMCQ.id}

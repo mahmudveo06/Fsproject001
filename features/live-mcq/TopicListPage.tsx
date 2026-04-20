@@ -360,7 +360,7 @@ const TopicListPage: React.FC = () => {
             </div>
         </PremiumModal>
 
-        <PremiumModal isOpen={!!topicToDelete} onClose={() => setTopicToDelete(null)} title="Delete Theme" size="sm">
+        <PremiumModal isOpen={!!topicToDelete} onClose={() => setTopicToDelete(null)} title="Delete Topic" size="sm">
             <div className="space-y-6 pt-2">
                 <div className="bg-surface p-5 border border-border">
                     <p className="font-serif text-[15px] text-text-primary text-center leading-relaxed">
