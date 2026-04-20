@@ -12,6 +12,7 @@ import BulkImportModal from '../create-pdf/components/BulkImportModal';
 import Icon from '../../shared/components/Icon';
 import PracticeFilterSheet from './components/PracticeFilterSheet';
 import SetItem from './components/SetItem';
+import { usePinned } from './hooks/usePinned';
 
 const SubtopicDetailPage: React.FC = () => {
   const { topicId, subtopicId } = useParams();
@@ -37,6 +38,9 @@ const SubtopicDetailPage: React.FC = () => {
   const [deleteTarget, setDeleteTarget] = useState<{ type: 'subtopic' | 'set', id: string, name: string } | null>(null);
 
   const [showPracticeSheet, setShowPracticeSheet] = useState(false);
+
+  // Pin-to-top state for MCQ sets (persisted in localStorage).
+  const { isPinned: isSetPinned, pinIndex: setPinIndex, toggle: togglePinSet } = usePinned('sets');
 
   useEffect(() => {
       if (!topicId || !subtopicId) return;
@@ -69,11 +73,20 @@ const SubtopicDetailPage: React.FC = () => {
       };
   }, [topicId, subtopicId]);
 
-  // Derived view: avoids an extra render pass vs. useState + useEffect
-  const filteredSets = useMemo(
-      () => sets.filter(s => !!s.isArchived === showArchived),
-      [sets, showArchived]
-  );
+  // Derived view: filters archived vs. active and floats pinned sets to the top.
+  // The useMemo dependency on setPinIndex re-sorts automatically when a pin toggles.
+  const filteredSets = useMemo(() => {
+      const filtered = sets.filter(s => !!s.isArchived === showArchived);
+      return filtered.sort((a, b) => {
+          const aPin = setPinIndex(a.id);
+          const bPin = setPinIndex(b.id);
+          const aPinned = aPin !== -1;
+          const bPinned = bPin !== -1;
+          if (aPinned !== bPinned) return aPinned ? -1 : 1;
+          if (aPinned && bPinned) return aPin - bPin;
+          return b.updatedAt - a.updatedAt; // preserve existing newest-first for unpinned
+      });
+  }, [sets, showArchived, setPinIndex]);
 
   const handleCreateSet = async (mcqs: MCQ[] = []) => {
       const name = pendingSetName || newSetName;
@@ -285,10 +298,14 @@ const SubtopicDetailPage: React.FC = () => {
                 </div>
             ) : (
                 <div className="flex flex-col gap-[8px]">
-                    {filteredSets.map(set => (
+                    {filteredSets.map((set, i) => (
                         <SetItem
                             key={set.id}
                             set={set}
+                            index={i + 1}
+                            animationDelay={Math.min(i, 10) * 35}
+                            isPinned={isSetPinned(set.id)}
+                            onTogglePin={togglePinSet}
                             onNavigate={handleNavigateSet}
                             onPractice={handlePracticeSet}
                             onExam={handleExamSet}

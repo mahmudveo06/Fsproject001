@@ -2,9 +2,16 @@ import React, { memo, useMemo } from 'react';
 import { Topic } from '../../../types';
 import Icon from '../../../shared/components/Icon';
 import ActionMenu, { ActionMenuItem } from './ActionMenu';
+import { getCardAccent } from '../utils/cardAccent';
 
 interface TopicItemProps {
     topic: Topic & { subtopicCount: number; mcqCount: number };
+    /** 1-based editorial index shown at the top of the card. Optional. */
+    index?: number;
+    /** Per-card entry-animation delay (ms) for a soft staggered cascade. */
+    animationDelay?: number;
+    isPinned?: boolean;
+    onTogglePin?: (id: string) => void;
     onNavigate: (id: string) => void;
     onRename: (topic: Topic) => void;
     onPractice: (id: string) => void;
@@ -12,66 +19,137 @@ interface TopicItemProps {
     onDelete: (topic: Topic) => void;
 }
 
+/**
+ * Editorial "magazine-cover" topic card.
+ *
+ * - Thin left accent stripe (deterministic per-topic color) anchors the card.
+ * - Kicker row: editorial index + uppercase label + pin indicator + action menu.
+ * - Serif title grows to fill available space; status chip only shows for empty.
+ * - Bottom meta rail groups stats as compact pills with a chevron affordance.
+ */
 const TopicItem: React.FC<TopicItemProps> = memo(({
     topic,
+    index,
+    animationDelay = 0,
+    isPinned = false,
+    onTogglePin,
     onNavigate,
     onRename,
     onPractice,
     onExport,
     onDelete,
 }) => {
-    const menuItems: ActionMenuItem[] = useMemo(() => [
-        { label: 'Practice', icon: 'play', onClick: () => onPractice(topic.id) },
-        { label: 'Rename', icon: 'edit-3', onClick: () => onRename(topic) },
-        { label: 'Export PDF', icon: 'share', onClick: () => onExport(topic.id) },
-        { label: 'Delete', icon: 'trash-2', onClick: () => onDelete(topic), variant: 'danger', divider: true },
-    ], [topic, onPractice, onRename, onExport, onDelete]);
+    const accent = useMemo(() => getCardAccent(topic.id), [topic.id]);
+    const isEmpty = topic.mcqCount === 0;
+
+    const menuItems: ActionMenuItem[] = useMemo(() => {
+        const base: ActionMenuItem[] = [
+            { label: 'Practice All', icon: 'play', onClick: () => onPractice(topic.id), disabled: isEmpty },
+            { label: 'Export PDF', icon: 'share', onClick: () => onExport(topic.id), disabled: isEmpty },
+            { label: 'Rename', icon: 'edit-3', onClick: () => onRename(topic), divider: true },
+        ];
+        if (onTogglePin) {
+            base.push({
+                label: isPinned ? 'Unpin' : 'Pin to Top',
+                icon: 'award',
+                onClick: () => onTogglePin(topic.id),
+            });
+        }
+        base.push({
+            label: 'Delete',
+            icon: 'trash-2',
+            onClick: () => onDelete(topic),
+            variant: 'danger',
+            divider: true,
+        });
+        return base;
+    }, [topic, isEmpty, isPinned, onPractice, onRename, onExport, onDelete, onTogglePin]);
 
     return (
         <div
             onClick={() => onNavigate(topic.id)}
-            className="relative group bg-surface border border-border p-5 transition-colors duration-300 cursor-pointer hover:bg-[#EBE7DF] flex flex-col h-full rounded-none shadow-none"
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onNavigate(topic.id);
+                }
+            }}
+            className="relative group bg-surface border border-border rounded-none pl-6 pr-5 py-5 cursor-pointer hover:bg-[#EBE7DF] active:bg-[#DFD9CC] transition-colors duration-200 flex flex-col h-full slide-fade-in min-h-[160px]"
+            style={{ animationDelay: `${animationDelay}ms` }}
         >
-            <div className="flex items-start justify-between mb-4 relative z-10">
-                {/* Avatar */}
-                <div className="w-10 h-10 border border-border bg-background text-text-primary flex items-center justify-center font-serif text-lg font-medium transition-colors duration-300">
-                    {topic.name.charAt(0).toUpperCase()}
+            {/* Left accent stripe — the signature editorial element */}
+            <div
+                className="absolute top-0 bottom-0 left-0 w-[3px] pointer-events-none"
+                style={{ backgroundColor: accent }}
+                aria-hidden="true"
+            />
+
+            {/* Kicker row */}
+            <div className="flex items-start justify-between mb-4">
+                <div className="flex items-center gap-2 min-w-0">
+                    {typeof index === 'number' && (
+                        <span
+                            className="font-serif font-semibold text-text-secondary tabular-nums text-[13px] leading-none tracking-tight"
+                            aria-label={`Topic number ${index}`}
+                        >
+                            {String(index).padStart(2, '0')}
+                        </span>
+                    )}
+                    <span className="font-sans uppercase tracking-[0.14em] text-[9px] text-text-secondary font-semibold">
+                        Topic
+                    </span>
+                    {isPinned && (
+                        <span
+                            className="inline-flex items-center justify-center text-text-primary -ml-0.5"
+                            title="Pinned to top"
+                            aria-label="Pinned"
+                        >
+                            <Icon name="award" size="sm" />
+                        </span>
+                    )}
                 </div>
 
-                {/* Action menu — portal-based so it escapes any overflow clipping */}
-                <div onClick={(e) => e.stopPropagation()}>
+                <div onClick={(e) => e.stopPropagation()} className="-mr-2">
                     <ActionMenu items={menuItems} ariaLabel={`Actions for ${topic.name}`} />
                 </div>
             </div>
 
-            {/* Text */}
-            <div className="mb-4 flex-grow relative z-10 font-serif">
-                <h3 className="text-lg font-medium text-text-primary leading-tight mb-1 line-clamp-2 transition-colors duration-300">{topic.name}</h3>
-                <div className="flex items-center gap-1.5">
-                    <span className="font-sans uppercase tracking-widest text-[10px] text-text-secondary font-semibold">Topic</span>
-                </div>
+            {/* Title area (grows) */}
+            <div className="mb-4 flex-grow">
+                <h3 className="text-[19px] font-serif font-medium text-text-primary leading-[1.15] line-clamp-2 mb-2 text-pretty">
+                    {topic.name}
+                </h3>
+                {isEmpty && (
+                    <span className="inline-block font-sans uppercase tracking-[0.12em] text-[9px] font-semibold text-text-secondary bg-background border border-border px-2 py-0.5">
+                        Empty
+                    </span>
+                )}
             </div>
 
-            {/* Stats Footer */}
-            <div className="flex items-center justify-between mt-auto pt-4 border-t border-border/50 relative z-10">
-                <div className="flex items-center gap-4">
-                    <div className="flex flex-col">
-                        <span className="text-[13px] font-serif font-medium text-text-primary">{topic.subtopicCount}</span>
-                        <span className="font-sans uppercase tracking-[0.1em] text-[8px] text-text-secondary font-semibold">Subtopics</span>
-                    </div>
-                    <div className="w-px h-6 bg-border"></div>
-                    <div className="flex flex-col">
-                        <span className="text-[13px] font-serif font-medium text-text-primary">{topic.mcqCount}</span>
-                        <span className="font-sans uppercase tracking-[0.1em] text-[8px] text-text-secondary font-semibold">MCQs</span>
-                    </div>
+            {/* Bottom meta rail */}
+            <div className="flex items-center justify-between pt-3 border-t border-border/60 gap-2">
+                <div className="flex items-center gap-2 min-w-0 flex-wrap font-sans uppercase tracking-[0.1em] text-[10px] text-text-secondary font-semibold">
+                    <span className="inline-flex items-baseline gap-1">
+                        <span className="tabular-nums text-text-primary text-[12px]">{topic.subtopicCount}</span>
+                        <span>Subs</span>
+                    </span>
+                    <span className="w-1 h-1 bg-border" aria-hidden="true" />
+                    <span className="inline-flex items-baseline gap-1">
+                        <span className="tabular-nums text-text-primary text-[12px]">{topic.mcqCount}</span>
+                        <span>MCQs</span>
+                    </span>
                 </div>
 
-                <div className="w-8 h-8 border border-border bg-background flex items-center justify-center text-text-secondary group-hover:bg-[#EBE7DF] hover:text-text-primary transition-colors duration-300 rounded-none">
+                <div className="w-7 h-7 flex items-center justify-center text-text-secondary group-hover:text-text-primary group-active:translate-x-0.5 transition-all flex-shrink-0">
                     <Icon name="chevron-right" size="sm" />
                 </div>
             </div>
         </div>
     );
 });
+
+TopicItem.displayName = 'TopicItem';
 
 export default TopicItem;

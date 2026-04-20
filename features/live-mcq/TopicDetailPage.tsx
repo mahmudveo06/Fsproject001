@@ -11,6 +11,7 @@ import { generateUUID } from '../../core/storage/idGenerator';
 import Icon from '../../shared/components/Icon';
 import PracticeFilterSheet from './components/PracticeFilterSheet';
 import SubtopicItem from './components/SubtopicItem';
+import { usePinned } from './hooks/usePinned';
 
 const TopicDetailPage: React.FC = () => {
   const { topicId } = useParams();
@@ -36,6 +37,9 @@ const TopicDetailPage: React.FC = () => {
   const [deleteTarget, setDeleteTarget] = useState<{ type: 'topic' | 'subtopic', id: string, name: string } | null>(null);
   
   const [showPracticeSheet, setShowPracticeSheet] = useState(false);
+
+  // Pin-to-top state for subtopics (persisted in localStorage).
+  const { isPinned: isSubPinned, pinIndex: subPinIndex, toggle: togglePinSub } = usePinned('subtopics');
 
   // 1. Snapshot Read Flow
   useEffect(() => {
@@ -73,30 +77,37 @@ const TopicDetailPage: React.FC = () => {
     };
   }, [topicId, navigate, toast]);
 
-  // 2. Computed Stats (In-Memory Aggregation)
+  // 2. Computed Stats (In-Memory Aggregation) — pinned subtopics float to the top.
   const { enhancedSubtopics, topicStats, allTopicMcqs } = useMemo(() => {
-      const sortedSubs = [...subtopics].sort((a, b) => a.order - b.order);
-      const subtopicIds = new Set(sortedSubs.map(s => s.id));
+      const subtopicIds = new Set(subtopics.map(s => s.id));
       const relevantSets = sets.filter(s => subtopicIds.has(s.subtopicId));
 
-      const enhanced = sortedSubs.map(st => {
+      const enhanced = subtopics.map(st => {
           const mySets = relevantSets.filter(s => s.subtopicId === st.id);
-          return { ...st, setLen: mySets.length };
+          const mcqCount = mySets.reduce((acc, s) => acc + (s.mcqs?.length || 0), 0);
+          return { ...st, setLen: mySets.length, mcqCount };
+      }).sort((a, b) => {
+          const aPin = subPinIndex(a.id);
+          const bPin = subPinIndex(b.id);
+          const aPinned = aPin !== -1;
+          const bPinned = bPin !== -1;
+          if (aPinned !== bPinned) return aPinned ? -1 : 1;
+          if (aPinned && bPinned) return aPin - bPin;
+          return a.order - b.order;
       });
 
       const allMcqs = relevantSets.flatMap(s => s.mcqs);
-      const totalMCQs = allMcqs.length;
 
       return {
           enhancedSubtopics: enhanced,
           topicStats: {
               subtopics: subtopics.length,
               sets: relevantSets.length,
-              mcqs: totalMCQs
+              mcqs: allMcqs.length,
           },
-          allTopicMcqs: allMcqs
+          allTopicMcqs: allMcqs,
       };
-  }, [subtopics, sets]);
+  }, [subtopics, sets, subPinIndex]);
 
   const handleCreateSubtopic = async () => {
       if (!newSubtopicName.trim() || !topic) return;
@@ -290,10 +301,14 @@ const TopicDetailPage: React.FC = () => {
                     </div>
                 ) : (
                     <div className="flex flex-col gap-3">
-                        {enhancedSubtopics.map((sub) => (
-                            <SubtopicItem 
+                        {enhancedSubtopics.map((sub, i) => (
+                            <SubtopicItem
                                 key={sub.id}
                                 subtopic={sub}
+                                index={i + 1}
+                                animationDelay={Math.min(i, 10) * 35}
+                                isPinned={isSubPinned(sub.id)}
+                                onTogglePin={togglePinSub}
                                 onNavigate={handleNavigateSubtopic}
                                 onRename={handleRenameSubtopic}
                                 onDelete={handleDeleteSubtopic}

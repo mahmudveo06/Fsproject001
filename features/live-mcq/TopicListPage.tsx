@@ -12,6 +12,7 @@ import { generateUUID } from '../../core/storage/idGenerator';
 import Icon from '../../shared/components/Icon';
 import PracticeFilterSheet from './components/PracticeFilterSheet';
 import TopicItem from './components/TopicItem';
+import { usePinned } from './hooks/usePinned';
 
 const PAGE_SIZE = 25;
 
@@ -41,6 +42,9 @@ const TopicListPage: React.FC = () => {
   // FAB State
   const [isFabOpen, setIsFabOpen] = useState(false);
 
+  // Pin-to-top state for Topics (persisted in localStorage).
+  const { isPinned: isTopicPinned, pinIndex: topicPinIndex, toggle: togglePinTopic } = usePinned('topics');
+
   useEffect(() => {
     // Subscriptions with sync awareness
     const unsubTopics = topicService.subscribeGetAll((data, source) => {
@@ -61,26 +65,33 @@ const TopicListPage: React.FC = () => {
     };
   }, []);
 
-    // Memoized stats calculation
+    // Memoized stats calculation — pinned topics float to the top while the
+    // rest retain their manual ordering (falling back to newest-first for ties).
     const enhancedTopics = useMemo(() => {
         return topics.map(t => {
             const tSubtopics = subtopics.filter(st => st.topicId === t.id);
             const tSubIds = new Set(tSubtopics.map(st => st.id));
             const tSets = sets.filter(s => tSubIds.has(s.subtopicId));
             const mcqCount = tSets.reduce((acc, s) => acc + (s.mcqs?.length || 0), 0);
-            
+
             return {
                 ...t,
                 subtopicCount: tSubtopics.length,
                 setCount: tSets.length,
-                mcqCount
+                mcqCount,
             };
         }).sort((a, b) => {
+            const aPin = topicPinIndex(a.id);
+            const bPin = topicPinIndex(b.id);
+            const aPinned = aPin !== -1;
+            const bPinned = bPin !== -1;
+            if (aPinned !== bPinned) return aPinned ? -1 : 1;
+            if (aPinned && bPinned) return aPin - bPin; // most-recent pin first
             const orderDiff = a.order - b.order;
             if (orderDiff !== 0) return orderDiff;
-            return b.createdAt - a.createdAt; // Fallback to newest first if order matches
+            return b.createdAt - a.createdAt;
         });
-    }, [topics, subtopics, sets]);
+    }, [topics, subtopics, sets, topicPinIndex]);
 
     const totalMCQs = useMemo(() => enhancedTopics.reduce((acc, t) => acc + t.mcqCount, 0), [enhancedTopics]);
 
@@ -233,10 +244,14 @@ const TopicListPage: React.FC = () => {
 
                     {/* Grid List */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pb-20">
-                        {visibleTopics.map(topic => (
+                        {visibleTopics.map((topic, i) => (
                             <TopicItem
                                 key={topic.id}
                                 topic={topic}
+                                index={i + 1}
+                                animationDelay={Math.min(i, 10) * 35}
+                                isPinned={isTopicPinned(topic.id)}
+                                onTogglePin={togglePinTopic}
                                 onNavigate={handleNavigate}
                                 onRename={initiateRename}
                                 onPractice={handlePracticeAll}
