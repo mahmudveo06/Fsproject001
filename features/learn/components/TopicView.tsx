@@ -171,12 +171,13 @@ grammar rules ও vocabulary check করো।
 `;
       }
 
+      // Empty model string -> aiManager respects user's preferredModel (Settings).
       const response = await aiManager.generateContent(
-          'gemini-3-flash-preview', 
-          prompt, 
-          { 
+          '',
+          prompt,
+          {
             responseMimeType: 'application/json',
-            timeout: 90000 
+            timeout: 90000
           }
       );
       

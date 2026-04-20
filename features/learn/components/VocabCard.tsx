@@ -1,4 +1,3 @@
-
 import React, { useState } from 'react';
 import { VocabWord } from '../../../types';
 import Icon from '../../../shared/components/Icon';
@@ -10,32 +9,37 @@ interface Props {
   onDelete: () => void;
 }
 
+/**
+ * Editorial vocabulary card. Preserves every original field and behaviour:
+ *   word.word, word.meaning, word.type, word.v1 / v2 / v3 / vIng,
+ *   word.examples[].bengali / english, word.synonyms, word.pronunciation,
+ *   TTS pronunciation via window.speechSynthesis (rate 0.45, en-US) with
+ *   speaking-state indicator.
+ *
+ * Visual language mirrors TopicItem / RuleCard: accent stripe, serif title,
+ * uppercase tracking-widest kickers, square surfaces, theme tokens only.
+ * Flag emojis replaced with "BN" / "EN" kickers; emoji icons replaced with
+ * hairline Icon components.
+ */
 const VocabCard: React.FC<Props> = ({ word, serial, onEdit, onDelete }) => {
   const [isExpanded, setIsExpanded] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
+  const [showActions, setShowActions] = useState(false);
 
-  // Helper to format the serial number (Circled number simulation)
-  const getSerialBadge = (num: number) => (
-    <div className="w-5 h-5 rounded-full bg-[#6366F1] flex items-center justify-center text-white text-[10px] font-bold flex-shrink-0">
-      {num}
-    </div>
-  );
+  const formattedSerial = serial.toString().padStart(2, '0');
+  const hasVerbForms = word.type === 'Verb' && (word.v1 || word.v2 || word.v3 || word.vIng);
 
   const handleSpeak = (e: React.MouseEvent) => {
-    e.stopPropagation(); // Prevent card collapse
-    
-    if (!('speechSynthesis' in window)) return; // Silently ignore if not supported
+    e.stopPropagation();
+    if (!('speechSynthesis' in window)) return;
 
-    // Cancel previous speech if any
     window.speechSynthesis.cancel();
 
-    // Setup new utterance
     const utterance = new SpeechSynthesisUtterance(word.word);
     utterance.lang = 'en-US';
-    utterance.rate = 0.45; // Slow speed as requested
+    utterance.rate = 0.45;
     utterance.pitch = 1.0;
 
-    // Handle states
     utterance.onstart = () => setIsSpeaking(true);
     utterance.onend = () => setIsSpeaking(false);
     utterance.onerror = () => setIsSpeaking(false);
@@ -44,110 +48,172 @@ const VocabCard: React.FC<Props> = ({ word, serial, onEdit, onDelete }) => {
   };
 
   return (
-    <div className="bg-white border border-gray-200 rounded-[10px] overflow-hidden transition-all duration-200">
-      
-      {/* Collapsed View / Header */}
-      <div 
-        onClick={() => setIsExpanded(!isExpanded)}
-        className="flex items-center gap-3 px-3 py-2.5 cursor-pointer hover:bg-gray-50 active:bg-gray-100 transition-colors"
+    <div
+      className="relative bg-surface border border-border transition-colors hover:border-text-secondary group"
+      onMouseLeave={() => setShowActions(false)}
+    >
+      {/* Editorial accent stripe */}
+      <div className="absolute left-0 top-0 bottom-0 w-[3px] bg-text-primary/70" aria-hidden="true" />
+
+      {/* Collapsed header — tap to expand */}
+      <button
+        type="button"
+        onClick={() => setIsExpanded(v => !v)}
+        className={`w-full flex items-start gap-3 p-4 pl-5 text-left transition-colors active:bg-background/50 ${isExpanded ? 'bg-background/40' : ''}`}
+        aria-expanded={isExpanded}
       >
-        {/* Left: Serial */}
-        {getSerialBadge(serial)}
-
-        {/* Content Row */}
-        <div className="flex-1 flex items-center flex-wrap gap-2 text-[14px]">
-          <span className="font-bold text-[#111827]">{word.word}</span>
-          <span className="text-gray-400">→</span>
-          <span className="text-[#374151]">{word.meaning}</span>
+        {/* Index */}
+        <div className="font-serif text-[22px] leading-none text-text-secondary/70 tabular-nums pt-0.5 shrink-0">
+          {formattedSerial}
         </div>
 
-        {/* Right: Menu */}
-        <div className="relative flex items-center">
-            {isExpanded && (
-                <div className="flex items-center gap-1 mr-2 animate-in fade-in slide-in-from-right-2">
-                    <button 
-                        onClick={(e) => { e.stopPropagation(); onEdit(); }}
-                        className="p-1.5 text-gray-400 hover:text-[#6366F1] hover:bg-indigo-50 rounded-full transition-colors"
-                    >
-                        <Icon name="edit-3" size="sm" />
-                    </button>
-                    <button 
-                        onClick={(e) => { e.stopPropagation(); onDelete(); }}
-                        className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-full transition-colors"
-                    >
-                        <Icon name="trash-2" size="sm" />
-                    </button>
-                </div>
-            )}
-            <div className={`text-gray-300 transition-transform duration-300 ${isExpanded ? 'rotate-180' : ''}`}>
-                <Icon name="more-vertical" size="sm" />
+        {/* Word + meaning */}
+        <div className="flex-1 min-w-0">
+          {word.type && (
+            <div className="font-sans text-[9.5px] font-semibold uppercase tracking-[0.22em] text-text-secondary/80 mb-1">
+              {word.type}
             </div>
+          )}
+          <h3 className="font-serif text-[18px] leading-tight text-text-primary break-words">
+            {word.word}
+          </h3>
+          {word.meaning && (
+            <div className="font-serif text-[14px] leading-snug text-text-secondary mt-1 text-pretty">
+              {word.meaning}
+            </div>
+          )}
         </div>
-      </div>
 
-      {/* Expanded Details */}
+        {/* Chevron */}
+        <div
+          className={`text-text-secondary transition-transform duration-200 mt-1 shrink-0 ${isExpanded ? 'rotate-180' : ''}`}
+          aria-hidden="true"
+        >
+          <Icon name="chevron-down" size="sm" />
+        </div>
+      </button>
+
+      {/* Expanded content */}
       {isExpanded && (
-        <div className="px-3 pb-3 pt-0 ml-[32px] space-y-2 animate-in fade-in slide-in-from-top-1">
-            
-            {/* Divider */}
-            <div className="h-px bg-gray-100 w-full mb-2"></div>
+        <div className="px-4 pl-5 pb-5 pt-1 space-y-5 animate-in fade-in slide-in-from-top-1">
+          {/* Top row: pronunciation + action menu */}
+          <div className="flex items-center justify-between gap-3">
+            {word.pronunciation ? (
+              <button
+                type="button"
+                onClick={handleSpeak}
+                className={`flex items-center gap-2 border border-border bg-background px-2.5 py-1.5 transition-colors ${isSpeaking ? 'border-text-primary' : 'hover:border-text-secondary'}`}
+                aria-label="Play pronunciation"
+              >
+                <Icon name={isSpeaking ? 'volume-2' : 'volume-2'} size="sm" className="text-text-primary" />
+                <span className="font-mono text-[12px] text-text-primary">/{word.pronunciation}/</span>
+              </button>
+            ) : (
+              <span aria-hidden="true" />
+            )}
 
-            {/* Type Badge */}
-            <div className="flex items-center gap-1.5 mb-2">
-                <span className="text-[12px] px-2 py-0.5 bg-gray-100 text-gray-600 rounded-md font-medium border border-gray-200">
-                    🔤 {word.type}
-                </span>
+            <div className="relative">
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); setShowActions(v => !v); }}
+                className="p-1.5 text-text-secondary hover:text-text-primary transition-colors border border-transparent hover:border-border"
+                aria-label="Word options"
+                aria-expanded={showActions}
+              >
+                <Icon name="more-vertical" size="sm" />
+              </button>
+              {showActions && (
+                <div className="absolute right-0 top-full mt-1 bg-background border border-border shadow-sm z-10 min-w-[140px]">
+                  <button
+                    type="button"
+                    onClick={(e) => { e.stopPropagation(); setShowActions(false); onEdit(); }}
+                    className="w-full px-3 py-2.5 text-left text-[12px] font-sans uppercase tracking-[0.14em] text-text-primary hover:bg-surface flex items-center gap-2"
+                  >
+                    <Icon name="edit-3" size="sm" /> Edit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => { e.stopPropagation(); setShowActions(false); onDelete(); }}
+                    className="w-full px-3 py-2.5 text-left text-[12px] font-sans uppercase tracking-[0.14em] text-error hover:bg-surface flex items-center gap-2 border-t border-border"
+                  >
+                    <Icon name="trash-2" size="sm" /> Delete
+                  </button>
+                </div>
+              )}
             </div>
+          </div>
 
-            {/* Verb Forms (Only if Verb and has data) */}
-            {word.type === 'Verb' && (word.v1 || word.v2) && (
-                <div className="bg-[#EEF2FF] rounded-md p-2 border border-indigo-100 text-[12px] font-mono text-indigo-900 grid grid-cols-2 gap-x-2 gap-y-1">
-                    {word.v1 && <div><span className="text-indigo-400">V1:</span> {word.v1}</div>}
-                    {word.v2 && <div><span className="text-indigo-400">V2:</span> {word.v2}</div>}
-                    {word.v3 && <div><span className="text-indigo-400">V3:</span> {word.v3}</div>}
-                    {word.vIng && <div><span className="text-indigo-400">V-ing:</span> {word.vIng}</div>}
-                </div>
-            )}
+          {/* Verb forms */}
+          {hasVerbForms && (
+            <section>
+              <h4 className="font-sans text-[10px] font-semibold uppercase tracking-[0.22em] text-text-secondary mb-2">
+                Verb Forms
+              </h4>
+              <div className="grid grid-cols-2 gap-1.5">
+                {word.v1 && <VerbFormTile label="V1" value={word.v1} />}
+                {word.v2 && <VerbFormTile label="V2" value={word.v2} />}
+                {word.v3 && <VerbFormTile label="V3" value={word.v3} />}
+                {word.vIng && <VerbFormTile label="V-ing" value={word.vIng} />}
+              </div>
+            </section>
+          )}
 
-            {/* Examples */}
-            {word.examples && word.examples.length > 0 && (
-                <div className="space-y-1.5 mt-2">
-                    {word.examples.map((ex, idx) => (
-                        <div key={idx} className="flex flex-col text-[12px] leading-relaxed border-l-2 border-indigo-100 pl-2">
-                            <div className="text-gray-600">🇧🇩 {ex.bengali}</div>
-                            <div className="text-gray-900 font-medium">🇬🇧 {ex.english}</div>
-                        </div>
-                    ))}
-                </div>
-            )}
+          {/* Examples */}
+          {word.examples && word.examples.length > 0 && (
+            <section>
+              <h4 className="font-sans text-[10px] font-semibold uppercase tracking-[0.22em] text-text-secondary mb-2">
+                Examples
+              </h4>
+              <div className="space-y-3">
+                {word.examples.map((ex, idx) => (
+                  <div key={idx} className="pl-3 border-l border-border space-y-1">
+                    {ex.english && (
+                      <div className="flex items-start gap-2">
+                        <span className="font-sans text-[9px] font-semibold uppercase tracking-[0.22em] text-text-secondary mt-[3px] shrink-0">EN</span>
+                        <div className="font-serif text-[14px] leading-snug text-text-primary flex-1 text-pretty">{ex.english}</div>
+                      </div>
+                    )}
+                    {ex.bengali && (
+                      <div className="flex items-start gap-2">
+                        <span className="font-sans text-[9px] font-semibold uppercase tracking-[0.22em] text-text-secondary mt-[3px] shrink-0">BN</span>
+                        <div className="font-serif text-[13px] leading-snug text-text-secondary flex-1 text-pretty">{ex.bengali}</div>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
 
-            {/* Synonyms */}
-            {word.synonyms && (
-                <div className="flex items-start gap-1.5 text-[12px] text-gray-500 mt-2">
-                    <span>📌</span>
-                    <span className="italic">{word.synonyms}</span>
+          {/* Synonyms */}
+          {word.synonyms && (
+            <section>
+              <h4 className="font-sans text-[10px] font-semibold uppercase tracking-[0.22em] text-text-secondary mb-2">
+                Synonyms
+              </h4>
+              <div className="pl-3 border-l border-border">
+                <div className="font-serif italic text-[14px] leading-snug text-text-primary text-pretty">
+                  {word.synonyms}
                 </div>
-            )}
-
-            {/* Pronunciation (TTS Enabled) */}
-            {word.pronunciation && (
-                <div className="flex items-center gap-1.5 text-[12px] text-gray-500">
-                    <button 
-                        onClick={handleSpeak}
-                        className={`transition-all duration-200 flex items-center justify-center rounded-full w-6 h-6 hover:bg-gray-100 active:scale-95 ${
-                            isSpeaking ? 'text-[#6366F1] scale-110' : 'text-gray-500'
-                        }`}
-                        title="Listen Pronunciation"
-                    >
-                        <span>🔊</span>
-                    </button>
-                    <span>{word.pronunciation}</span>
-                </div>
-            )}
+              </div>
+            </section>
+          )}
         </div>
       )}
     </div>
   );
 };
+
+/** Tiny verb-form tile for the expanded view. */
+const VerbFormTile: React.FC<{ label: string; value: string }> = ({ label, value }) => (
+  <div className="bg-background border border-border">
+    <div className="px-2 py-1 font-sans text-[9px] font-semibold uppercase tracking-[0.22em] text-text-secondary border-b border-border bg-surface">
+      {label}
+    </div>
+    <div className="px-2 py-1.5 font-serif text-[13px] text-text-primary leading-snug break-words">
+      {value}
+    </div>
+  </div>
+);
 
 export default VocabCard;

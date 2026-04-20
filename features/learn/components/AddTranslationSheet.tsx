@@ -122,12 +122,29 @@ Include useful hints for any difficult words or grammar specific to the lesson. 
 }
 `;
 
-      const response = await aiManager.generateContent('gemini-3-flash-preview', prompt, {
+      // Two bugs fixed here:
+      //  (1) model was a hardcoded invalid string -> now '' so aiManager uses user's preferredModel.
+      //  (2) response is { text, error } not a raw string, so JSON.parse(response) threw immediately
+      //      and the user only ever saw "Failed to generate translation."
+      const response = await aiManager.generateContent('', prompt, {
         responseMimeType: 'application/json',
         timeout: 45000,
       });
 
-      const parsedJSON = JSON.parse(response);
+      if (response.error) {
+        toast.error(response.error);
+        return;
+      }
+
+      const jsonText = (response.text || '').replace(/```json/g, '').replace(/```/g, '').trim();
+      let parsedJSON: { sourceText?: string; hints?: TranslationHint[] };
+      try {
+        parsedJSON = JSON.parse(jsonText || '{}');
+      } catch {
+        toast.error("AI returned invalid JSON. Please try again.");
+        return;
+      }
+
       if (parsedJSON.sourceText) {
         setText(parsedJSON.sourceText);
       }

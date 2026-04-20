@@ -131,12 +131,15 @@ tips ও feedback সব বাংলায় লেখো। correctedVersion 
 শুধু JSON দাও, অন্য কিছু না।
 `;
 
+      // Empty model string -> aiManager respects user's preferredModel (Settings).
+      // 'gemini-3-flash-preview' was a typo/invalid model that silently fell back
+      // via the timeout path; this restores proper AI review responses.
       const response = await aiManager.generateContent(
-          'gemini-3-flash-preview', 
-          prompt, 
-          { 
+          '',
+          prompt,
+          {
             responseMimeType: 'application/json',
-            timeout: 70000 
+            timeout: 70000
           }
       );
       
